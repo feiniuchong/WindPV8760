@@ -22,8 +22,13 @@
     { id: 'other', title: '其他', subtitle: '气象、组件、交直流出力等' }
   ];
 
-  // 默认勾选的逐时导出列：当地时间、GHI、100m风速
-  const DEFAULT_EXPORT_COLUMN_KEYS = ['localTime', 'ghi', 'wind100'];
+  // 默认电价常量：逐时记录每行等值为 0.5 元/kWh 与 0 元/kWh
+  const DEFAULT_GRID_PRICE_YUAN_KWH = 0.5;
+  const DEFAULT_FEED_IN_PRICE_YUAN_KWH = 0;
+
+  // 默认勾选的逐时导出列：当地时间、GHI、100m风速、下网电价、上网电价
+  const DEFAULT_EXPORT_COLUMN_KEYS = ['localTime', 'ghi', 'wind100', 'gridPrice', 'feedInPrice'];
+  const PRICE_COLUMN_KEYS = ['gridPrice', 'feedInPrice'];
 
   function getColumnGroups(hasWind) {
     const timeColumns = [
@@ -66,6 +71,10 @@
         digits: 2
       });
     }
+    otherColumns.push(
+      { key: 'gridPrice', label: '下网电价', unit: '元/kWh', type: 'number', digits: 2 },
+      { key: 'feedInPrice', label: '上网电价', unit: '元/kWh', type: 'number', digits: 2 }
+    );
     return [
       { id: 'time', title: '时间', subtitle: GROUP_DEFINITIONS[0].subtitle, columns: timeColumns },
       { id: 'solar', title: '光资源（GHI）', subtitle: GROUP_DEFINITIONS[1].subtitle, columns: solarColumns },
@@ -104,12 +113,28 @@
     });
   }
 
-  function buildHourlyTable(bundle, selectedColumnKeys) {
+  function resolvePrice(value, fallback) {
+    if (value === null || value === undefined || value === '') {
+      return fallback;
+    }
+    const number = Number(value);
+    return Number.isFinite(number) && number >= 0 ? number : fallback;
+  }
+
+  function resolvePriceOverrides(priceOverrides) {
+    return {
+      gridPrice: resolvePrice(priceOverrides && priceOverrides.gridPrice, DEFAULT_GRID_PRICE_YUAN_KWH),
+      feedInPrice: resolvePrice(priceOverrides && priceOverrides.feedInPrice, DEFAULT_FEED_IN_PRICE_YUAN_KWH)
+    };
+  }
+
+  function buildHourlyTable(bundle, selectedColumnKeys, priceOverrides) {
     const solarResult = bundle.solarResult;
     const windResult = bundle.windResult;
     const hasWind = Boolean(windResult && windResult.hourly && windResult.hourly.length > 0);
     const groups = filterColumnGroups(getColumnGroups(hasWind), selectedColumnKeys);
     const flatColumns = getFlatColumns(groups);
+    const prices = resolvePriceOverrides(priceOverrides);
     const windByUtcMs = new Map();
     if (hasWind) {
       windResult.hourly.forEach(function (windHour) {
@@ -152,7 +177,9 @@
         dcPower: solarHour.dcPowerKw,
         acPower: solarHour.acPowerKw,
         acPerKwp: solarHour.acPowerPerKwpW,
-        turbinePower: windHour ? windHour.powerKw : null
+        turbinePower: windHour ? windHour.powerKw : null,
+        gridPrice: prices.gridPrice,
+        feedInPrice: prices.feedInPrice
       };
       return row;
     });
@@ -206,8 +233,8 @@
     return Number(value).toFixed(column.digits === undefined ? 2 : column.digits);
   }
 
-  function buildHourlyCsv(bundle, selectedColumnKeys) {
-    const table = buildHourlyTable(bundle, selectedColumnKeys);
+  function buildHourlyCsv(bundle, selectedColumnKeys, priceOverrides) {
+    const table = buildHourlyTable(bundle, selectedColumnKeys, priceOverrides);
     const lines = [buildCsvRow(table.headers)];
     table.rows.forEach(function (row) {
       lines.push(
@@ -398,7 +425,7 @@
     rows.push(buildCsvRow(['其他气象', '平均空气密度', windSummary ? fixed(windSummary.meanAirDensity, 4) : '', windSummary ? 'kg/m³' : '']));
     rows.push(buildCsvRow(['数据质量', '数据完整率', fixed(solarSummary.completeness * 100, 2), '%']));
     rows.push(buildCsvRow(['数据质量', '有效逐时记录数', String(solarSummary.periodHours), '条']));
-    rows.push(buildCsvRow(['模型说明', '版本', 'WindPVsource V0.09', '']));
+    rows.push(buildCsvRow(['模型说明', '版本', 'WindPVsource V0.13', '']));
     rows.push(buildCsvRow(['模型说明', '光伏等效小时口径', '年上网电量 ÷ 直流装机容量', '']));
     rows.push(buildCsvRow(['模型说明', '风电等效小时口径', '参考机组年上网电量 ÷ 额定容量', '']));
     void windConfig;
@@ -408,6 +435,9 @@
   return {
     GROUP_DEFINITIONS: GROUP_DEFINITIONS,
     DEFAULT_EXPORT_COLUMN_KEYS: DEFAULT_EXPORT_COLUMN_KEYS,
+    DEFAULT_GRID_PRICE_YUAN_KWH: DEFAULT_GRID_PRICE_YUAN_KWH,
+    DEFAULT_FEED_IN_PRICE_YUAN_KWH: DEFAULT_FEED_IN_PRICE_YUAN_KWH,
+    PRICE_COLUMN_KEYS: PRICE_COLUMN_KEYS,
     getColumnGroups: getColumnGroups,
     getFlatColumns: getFlatColumns,
     getHeaderLabel: getHeaderLabel,

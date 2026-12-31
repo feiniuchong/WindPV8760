@@ -62,6 +62,10 @@
     siteAssessment: null,
     exportBundle: null,
     selectedExportColumnKeys: new Set(ExportBuilder.DEFAULT_EXPORT_COLUMN_KEYS),
+    priceOverrides: {
+      gridPrice: ExportBuilder.DEFAULT_GRID_PRICE_YUAN_KWH,
+      feedInPrice: ExportBuilder.DEFAULT_FEED_IN_PRICE_YUAN_KWH
+    },
     selectedTypicalMonth: 7,
     optimizationResult: null,
     windRoseMode: 'frequency',
@@ -451,6 +455,45 @@
       bundle.solarConfigSignature === computeSolarConfigSignature(inputs) &&
       bundle.windConfigSignature === computeWindConfigSignature(inputs)
     );
+  }
+
+  // 首页评估已完成时，用内存中已有的数据上下文直接构建导出包，不发起任何接口请求。
+  function buildExportBundleFromCurrentContexts() {
+    const inputs = readInputs();
+    const siteSignature = computeSiteSignature(inputs);
+    if (!appState.dataInfo || appState.dataInfo.signature !== siteSignature) {
+      return null;
+    }
+    const solarContext = appState.solarContext;
+    if (
+      !solarContext ||
+      solarContext.siteSignature !== siteSignature ||
+      solarContext.configSignature !== computeSolarConfigSignature(inputs)
+    ) {
+      return null;
+    }
+    const windCandidate = appState.windContext;
+    const windContext =
+      windCandidate &&
+      windCandidate.siteSignature === siteSignature &&
+      windCandidate.configSignature === computeWindConfigSignature(inputs)
+        ? windCandidate
+        : null;
+    const bundle = {
+      inputs: inputs,
+      siteName: getSiteName(inputs),
+      dataInfo: appState.dataInfo,
+      solarContext: solarContext,
+      windContext: windContext,
+      solarResult: solarContext.result,
+      windResult: windContext ? windContext.result : null,
+      siteSignature: siteSignature,
+      solarConfigSignature: solarContext.configSignature,
+      windConfigSignature: windContext ? windContext.configSignature : computeWindConfigSignature(inputs),
+      generatedAt: new Date()
+    };
+    appState.exportBundle = bundle;
+    return bundle;
   }
 
   /* --------------------------------------------------------------------------
@@ -1198,6 +1241,9 @@
 
   function activateExportPage() {
     updateSiteContextStrips();
+    if (!isExportBundleCurrent() && appState.siteAssessment && !appState.isLoading && !appState.isOptimizing) {
+      buildExportBundleFromCurrentContexts();
+    }
     if (isExportBundleCurrent()) {
       renderExportPage(appState.exportBundle);
       const table = ExportBuilder.buildHourlyTable(appState.exportBundle);
@@ -1208,18 +1254,12 @@
       );
       return;
     }
-    const inputs = readInputs();
-    const siteValidation = validateSiteInputs(inputs);
-    if (!siteValidation.valid) {
-      renderExportPlaceholder(siteValidation.message, 'site');
-      return;
-    }
     if (appState.isLoading || appState.isOptimizing) {
       renderExportSkeleton();
       return;
     }
-    renderExportPlaceholder('请点击「准备导出数据」获取并生成按固定分组排序的数据。');
-    setExportStatus('idle', '等待手动准备 · 点击「准备导出数据」');
+    renderExportPlaceholder('尚未进行资源评估。请先回到「整体选址」点击「开始评估」完成评估，再进入本页导出数据。');
+    setExportStatus('idle', '尚未进行资源评估 · 请先在整体选址点击「开始评估」');
   }
 
   /* --------------------------------------------------------------------------
@@ -1887,11 +1927,14 @@
       }
     } else if (appState.activePage === 'export') {
       if (finishedScope !== 'export' && !appState.isLoading) {
+        if (!isExportBundleCurrent() && appState.siteAssessment) {
+          buildExportBundleFromCurrentContexts();
+        }
         if (isExportBundleCurrent()) {
           renderExportPage(appState.exportBundle);
         } else {
-          renderExportPlaceholder('参数或场址已变化，请点击「准备导出数据」重新生成分组数据。');
-          setExportStatus('idle', '等待手动准备 · 点击「准备导出数据」');
+          renderExportPlaceholder('尚未进行资源评估。请先回到「整体选址」点击「开始评估」完成评估，再进入本页导出数据。');
+          setExportStatus('idle', '尚未进行资源评估 · 请先在整体选址点击「开始评估」');
         }
       }
     }
@@ -3039,11 +3082,16 @@
   }
 
   function renderExportPlaceholder(message) {
-    $('exportGroups').innerHTML = '<div class="export-empty"><strong>尚未准备导出数据</strong>' + escapeHtml(message || '点击「准备导出数据」获取并生成分组数据。') + '</div>';
-    $('exportPreview').innerHTML = '<div class="export-empty"><strong>暂无可导出的数据</strong>点击「准备导出数据」后，将在此生成按“时间 → 光资源（GHI）→ 风资源（100米处）→ 其他”排序的数据预览。</div>';
+    $('exportGroups').innerHTML =
+      '<div class="export-empty"><strong>尚未进行资源评估</strong>' +
+      escapeHtml(message || '请先回到「整体选址」点击「开始评估」完成评估，再进入本页导出数据。') +
+      '</div>';
+    $('exportPreview').innerHTML =
+      '<div class="export-empty"><strong>暂无可导出的数据</strong>完成整体选址评估后，将在此生成按“时间 → 光资源（GHI）→ 风资源（100米处）→ 其他”排序的数据预览。</div>';
     $('exportColumnCountBadge').textContent = '— 列';
     $('exportRowCountBadge').textContent = '— 行';
     $('exportPreviewSubtitle').textContent = '显示前 8 行，列顺序与导出文件一致';
+    $('exportSelectionHint').textContent = '尚未进行资源评估 · 请先在整体选址点击「开始评估」';
   }
 
   function formatPreviewCell(value, column) {
@@ -3078,9 +3126,12 @@
     return '<table class="export-preview-table"><thead><tr class="group-row">' + groupRow + '</tr><tr class="column-row">' + columnRow + '</tr></thead><tbody>' + bodyRows + '</tbody></table>';
   }
 
+  function formatPriceInputValue(value) {
+    return Number.isFinite(Number(value)) ? Number(value).toFixed(2) : '0.00';
+  }
+
   function renderExportPage(bundle) {
     const allGroups = ExportBuilder.buildHourlyTable(bundle).groups;
-    const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys);
     const groupClassMap = { time: '', solar: 'is-solar', wind: 'is-wind', other: 'is-other' };
     $('exportGroups').innerHTML = allGroups.map(function (group, groupIndex) {
       return (
@@ -3089,37 +3140,50 @@
         '<span class="export-group-sub">' + escapeHtml(group.subtitle) + '</span></div><div class="export-group-columns">' +
         group.columns.map(function (column) {
           const isChecked = appState.selectedExportColumnKeys.has(column.key);
+          const isPrice = ExportBuilder.PRICE_COLUMN_KEYS.indexOf(column.key) !== -1;
+          const labelText = escapeHtml(column.label);
+          const unitText = column.unit ? '<small>' + escapeHtml(column.unit) + '</small>' : '';
+          const checkboxId = 'exportCol_' + column.key;
+          const checkbox = '<input type="checkbox" class="export-col-checkbox" data-column-key="' + escapeHtml(column.key) + '"' +
+            ' id="' + checkboxId + '"' + (isChecked ? ' checked' : '') + ' aria-label="导出' + labelText + '" />';
+          if (isPrice) {
+            return (
+              '<div class="export-col-chip has-price-input' + (isChecked ? ' is-selected' : '') + '" title="勾选后导出此列，可输入自定义电价">' +
+              '<label for="' + checkboxId + '">' + labelText + '</label>' +
+              '<input type="number" class="export-price-input" data-price-key="' + escapeHtml(column.key) + '"' +
+              ' value="' + escapeHtml(formatPriceInputValue(appState.priceOverrides[column.key])) + '"' +
+              ' min="0" max="100" step="0.01" aria-label="' + labelText + '数值（元/kWh）" />' +
+              unitText + checkbox + '</div>'
+            );
+          }
           return (
             '<label class="export-col-chip' + (isChecked ? ' is-selected' : '') + '" title="勾选后导出此列">' +
-            '<span>' + escapeHtml(column.label) + '</span>' +
-            (column.unit ? '<small>' + escapeHtml(column.unit) + '</small>' : '') +
-            '<input type="checkbox" class="export-col-checkbox" data-column-key="' + escapeHtml(column.key) + '"' +
-            (isChecked ? ' checked' : '') + ' aria-label="导出' + escapeHtml(column.label) + '" />' +
-            '</label>'
+            '<span>' + labelText + '</span>' + unitText + checkbox + '</label>'
           );
         }).join('') +
         '</div></div>'
       );
     }).join('');
+    updateExportPreviewAndStatus();
+  }
+
+  function updateExportPreviewAndStatus() {
+    if (!appState.exportBundle) {
+      return;
+    }
+    const bundle = appState.exportBundle;
+    const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys, appState.priceOverrides);
     $('exportPreview').innerHTML = table.columns.length > 0
       ? buildExportPreviewTableHtml(table, 8)
       : '<div class="export-empty"><strong>未勾选任何列</strong>请至少勾选 1 个字段后再导出逐时数据。</div>';
     $('exportColumnCountBadge').textContent = table.columns.length + ' 列';
     $('exportRowCountBadge').textContent = formatInteger(table.rows.length) + ' 行';
-    $('exportSelectionHint').textContent = '已勾选 ' + table.columns.length + ' 项 · 逐时 CSV 仅导出勾选列（按固定分组排序）';
+    $('exportSelectionHint').textContent = '已勾选 ' + table.columns.length + ' 项 · 电价可输入自定义值 · 逐时 CSV 仅导出勾选列（按固定分组排序）';
     $('exportPreviewSubtitle').textContent =
       '显示前 ' + Math.min(8, table.rows.length) + ' 行 / 共 ' + formatInteger(table.rows.length) + ' 行，列顺序与导出文件一致';
     if (bundle.windResult === null) {
       $('exportPreviewSubtitle').textContent += '（当前数据不含 100 米风速，风资源列为空）';
     }
-  }
-
-  function refreshExportSelectionUi() {
-    if (!appState.exportBundle) {
-      return;
-    }
-    renderExportPage(appState.exportBundle);
-    const table = ExportBuilder.buildHourlyTable(appState.exportBundle, appState.selectedExportColumnKeys);
     if (table.columns.length > 0) {
       setExportStatus(
         'success',
@@ -3129,6 +3193,13 @@
     } else {
       setExportStatus('pending', '请至少勾选 1 个导出列');
     }
+  }
+
+  function refreshExportSelectionUi() {
+    if (!appState.exportBundle) {
+      return;
+    }
+    renderExportPage(appState.exportBundle);
   }
 
   function runExportPreparation(options) {
@@ -3215,7 +3286,7 @@
         updateSiteContextStrips();
         if (appState.activePage === 'export') {
           renderExportPage(bundle);
-          const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys);
+          const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys, appState.priceOverrides);
           setExportStatus(
             'success',
             '已准备 ' + formatInteger(table.rows.length) + ' 行 · ' + table.columns.length +
@@ -3279,12 +3350,12 @@
       showToast('请先等待导出数据准备完成。', 'error');
       return;
     }
-    const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys);
+    const table = ExportBuilder.buildHourlyTable(bundle, appState.selectedExportColumnKeys, appState.priceOverrides);
     if (table.columns.length === 0) {
       showToast('请至少勾选 1 个导出列。', 'error');
       return;
     }
-    const csvText = ExportBuilder.buildHourlyCsv(bundle, appState.selectedExportColumnKeys);
+    const csvText = ExportBuilder.buildHourlyCsv(bundle, appState.selectedExportColumnKeys, appState.priceOverrides);
     downloadTextFile(getExportFileBaseName() + '_逐时数据.csv', '\uFEFF' + csvText);
     setExportStatus(
       'success',
@@ -3566,12 +3637,37 @@
       runWindAnalysis({ scrollOnMobile: true });
     });
 
-    $('btnPrepareExport').addEventListener('click', function () {
-      runExportPreparation();
+    $('exportGroups').addEventListener('input', function (event) {
+      const priceInput = event.target.closest('.export-price-input');
+      if (!priceInput || !appState.exportBundle) {
+        return;
+      }
+      const raw = priceInput.value.trim();
+      if (raw === '') {
+        return;
+      }
+      const value = Number(raw);
+      if (!Number.isFinite(value) || value < 0 || value > 100) {
+        return;
+      }
+      appState.priceOverrides[priceInput.getAttribute('data-price-key')] = value;
+      updateExportPreviewAndStatus();
     });
     $('exportGroups').addEventListener('change', function (event) {
+      if (!appState.exportBundle) {
+        return;
+      }
+      const priceInput = event.target.closest('.export-price-input');
+      if (priceInput) {
+        const raw = priceInput.value.trim();
+        const value = raw === '' ? 0 : Math.min(100, Math.max(0, Number(raw) || 0));
+        appState.priceOverrides[priceInput.getAttribute('data-price-key')] = value;
+        priceInput.value = formatPriceInputValue(value);
+        updateExportPreviewAndStatus();
+        return;
+      }
       const checkbox = event.target.closest('.export-col-checkbox');
-      if (!checkbox || !appState.exportBundle) {
+      if (!checkbox) {
         return;
       }
       const columnKey = checkbox.getAttribute('data-column-key');

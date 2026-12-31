@@ -5,7 +5,6 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="WindPVsource 风光资源评估平台：地图选址、数据源选择、光伏等效小时数、100 米风资源分析与分组导出。" />
   <title>WindPVsource · 风光资源评估平台</title>
-  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
   <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3d56'/%3E%3Ccircle cx='25' cy='24' r='9' fill='%23fbbf24'/%3E%3Cpath d='M12 42h28M16 49h30M24 56h22' stroke='%23e2e8f0' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
   <link rel="stylesheet" href="css/styles.css" />
 
@@ -35,7 +34,7 @@
         <div class="brand-copy">
           <div class="brand-name-row">
             <h1>WindPVsource</h1>
-            <span class="brand-version">V0.09</span>
+            <span class="brand-version">V0.13</span>
           </div>
           <p>风光资源评估平台</p>
         </div>
@@ -84,7 +83,7 @@
       </div>
 
       <div class="sidebar-foot">
-        <span>本地计算</span><span>数据不上传</span><span>V0.09</span>
+        <span>本地计算</span><span>数据不上传</span><span>V0.13</span>
       </div>
     </aside>
 
@@ -769,20 +768,19 @@
                 <span class="heading-badge" id="exportColumnCountBadge">— 列</span>
               </div>
               <div class="export-selection-bar">
-                <span id="exportSelectionHint">默认勾选 3 项 · 逐时 CSV 仅导出勾选列</span>
+                <span id="exportSelectionHint">默认勾选 5 项 · 逐时 CSV 仅导出勾选列</span>
                 <div class="export-selection-actions">
                   <button type="button" class="export-selection-action" id="btnSelectAllExportColumns">全选</button>
-                  <button type="button" class="export-selection-action" id="btnResetExportColumns">恢复默认 3 项</button>
+                  <button type="button" class="export-selection-action" id="btnResetExportColumns">恢复默认 5 项</button>
                 </div>
               </div>
               <div class="export-groups" id="exportGroups"></div>
               <div class="export-actions-bar">
                 <div class="status-line" id="exportStatusLine" role="status" aria-live="polite">
                   <span class="status-indicator"></span>
-                  <span id="exportStatusText">准备导出数据…</span>
+                  <span id="exportStatusText">尚未进行资源评估</span>
                 </div>
                 <div class="export-buttons">
-                  <button type="button" class="btn btn-secondary" id="btnPrepareExport">准备导出数据</button>
                   <button type="button" class="btn btn-secondary" id="btnExportHourlyGrouped">导出逐时数据 CSV</button>
                   <button type="button" class="btn btn-primary" id="btnExportSummaryGrouped">导出汇总数据 CSV</button>
                 </div>

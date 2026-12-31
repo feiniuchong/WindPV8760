@@ -4185,6 +4185,36 @@ input[type="range"]:focus-visible {
   flex: 0 0 auto;
 }
 
+.export-col-chip.has-price-input {
+  cursor: default;
+}
+
+.export-col-chip.has-price-input > label {
+  cursor: pointer;
+}
+
+.export-price-input {
+  width: 46px;
+  padding: 1px 4px;
+  border: 1px solid #c9d8e3;
+  border-radius: 4px;
+  background: #ffffff;
+  color: #0f3d56;
+  font-family: inherit;
+  font-size: 10px;
+  font-weight: 650;
+  line-height: 1.4;
+  text-align: right;
+  cursor: text;
+  user-select: text;
+}
+
+.export-price-input:focus {
+  outline: none;
+  border-color: #0f766e;
+  box-shadow: 0 0 0 2px rgba(15, 118, 110, 0.14);
+}
+
 .export-actions-bar {
   display: flex;
   align-items: center;

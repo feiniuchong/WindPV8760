@@ -14,7 +14,7 @@ A browser-based tool for site selection, solar and 100 m wind resource assessmen
 
 The left sidebar has four pages: **Site Selection → Solar Analysis → Wind Analysis → Export Data**. You can switch pages at any time; entered parameters and loaded data are kept.
 
-**Important**: navigating to a page or loading a file does not fetch data or run calculations automatically. Click the action button on that page — **Start Assessment**, **Start Calculation**, **Calculate Wind Resources**, or **Prepare Export Data** — to fetch data and generate results.
+**Important**: opening **Solar Analysis**, **Wind Analysis** or **Export Data**, or loading a file, does not fetch data or run calculations automatically. Run **Start Assessment** on Site Selection first; Solar/Wind pages then use **Start Calculation** / **Calculate Wind Resources**. Export Data builds its grouped columns from the completed assessment without extra requests.
 
 ### 1. Site Selection
 
@@ -44,8 +44,8 @@ Left panel: wind parameters; fixed 100 m hub height. Right side: results.
 
 ### 4. Export Data
 
-- Click **Prepare Export Data** to build the grouped columns and preview. Columns are always grouped as **Time → Solar (GHI) → Wind (100 m) → Other**.
-- Each field has a checkbox for the hourly CSV. **Default selection: Local Time, GHI (W/m²), 100 m Wind Speed (m/s)**. Use **Select All** or **Reset to Default 3**. The column count badge and preview update immediately; hourly export is blocked when nothing is selected.
+- Without a completed site assessment the page stays empty with a hint to run **Start Assessment** on Site Selection first. Once assessed, entering the page builds the grouped columns and preview from the existing data without extra requests. Columns are always grouped as **Time → Solar (GHI) → Wind (100 m) → Other**.
+- Each field has a checkbox for the hourly CSV. **Default selection (5): Local Time, GHI (W/m²), 100 m Wind Speed (m/s), Grid Purchase Price (CNY/kWh), Feed-in Tariff (CNY/kWh)**. Both price fields include an editable number input (0–100, default **0.50 / 0.00**); changing a price updates all hourly rows, the preview, and the hourly CSV immediately. Use **Select All** or **Reset to Default 5** (resets only the checked columns, keeping your prices). Hourly export is blocked when nothing is selected.
 - **Export Hourly CSV**: all hourly rows for the selected period, containing only checked columns in preview order.
 - **Export Summary CSV**: fixed four-group layout with site information, resource metrics, parameters, and monthly tables; unaffected by checkbox selection.
 - **Data Preview** shows the first 8 rows and total row count.
@@ -55,11 +55,11 @@ Left panel: wind parameters; fixed 100 m hub height. Right side: results.
 1. On **Site Selection**, pick a site on the map (or enter coordinates / choose a preset), set the period and weather source, then click **Start Assessment**.
 2. On **Solar Analysis**, set DC capacity, DC/AC ratio, tilt, azimuth, and losses, then click **Start Calculation**; optionally run **Optimize Tilt & Azimuth**.
 3. On **Wind Analysis**, pick or customize the reference turbine and loss rate, then click **Calculate Wind Resources**.
-4. On **Export Data**, click **Prepare Export Data**, choose the hourly columns, and download the hourly or summary CSV.
+4. After the site assessment, open **Export Data**, choose the hourly columns, and download the hourly or summary CSV.
 
 ## FAQ
 
-- **No data after switching pages?** Expected. Click that page's calculation button to fetch and compute, avoiding unnecessary API calls.
+- **No data after opening Solar or Wind Analysis?** Expected. Click that page's calculation button to fetch and compute, avoiding unnecessary API calls. Export Data shows empty placeholders until the site assessment is completed.
 - **Blank or slow map?** Switch the map source to **AMap Vector (default, no key)** or **China Offline Vector**, or enter coordinates directly; calculations are unaffected.
 - **Cannot fetch online data?** Check browser access to external weather APIs. Use file import or **Load Sample File** in restricted networks.
 - **Do I need to re-fetch data after changing tilt, azimuth, or losses?** No. If the site, period, and data source are unchanged, clicking **Start Calculation** reuses the fetched weather data.
