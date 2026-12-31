@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="WindPVsource 风光资源评估平台：地图选址、数据源选择、光伏等效小时数、100 米风资源分析与分组导出。" />
+  <title>WindPVsource · 风光资源评估平台</title>
+  <script async src="https://cdn.jsdelivr.net/npm/@tencent-ai/workbuddy-analytics@latest/lib/analytics.global.js"></script>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%230f3d56'/%3E%3Ccircle cx='25' cy='24' r='9' fill='%23fbbf24'/%3E%3Cpath d='M12 42h28M16 49h30M24 56h22' stroke='%23e2e8f0' stroke-width='3.5' stroke-linecap='round'/%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="css/styles.css" />
+
+  <!-- 腾讯地图 GL JS 代理配置：仅保留 WorkBuddy 运行时占位符，不在前端写入任何有效 Key；
+       地图 SDK 由 js/map-picker.js 按用户所选地图源按需加载 -->
+  <script type="text/javascript">
+    window._TMapSecurityConfig = {
+      serviceHost: 'http://127.0.0.1:__WB_HTTP_PORT__/_TMapService/_wbt/__WB_TMAP_SECRET__'
+    };
+  </script>
+  <script src="js/map-config.js"></script>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- 左侧导航栏 -->
+    <aside class="app-sidebar" aria-label="功能导航">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 48 48" width="40" height="40" fill="none">
+            <rect x="2" y="2" width="44" height="44" rx="12" fill="#0f3d56"/>
+            <circle cx="22" cy="18" r="7" fill="#fbbf24"/>
+            <path d="M22 6.5v3M22 26.5v-3M10.5 18h3M30.5 18h3M14 10l2 2M28 24l2 2M30 10l-2 2M16 24l-2 2" stroke="#fbbf24" stroke-width="1.7" stroke-linecap="round"/>
+            <path d="M10 32h20M13 38h26M20 44h18" stroke="#e2e8f0" stroke-width="2.6" stroke-linecap="round"/>
+            <path d="M36 28c2.2-1.6 4.2-1.4 6 .4" stroke="#7dd3fc" stroke-width="2.2" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div class="brand-copy">
+          <div class="brand-name-row">
+            <h1>WindPVsource</h1>
+            <span class="brand-version">V0.09</span>
+          </div>
+          <p>风光资源评估平台</p>
+        </div>
+      </div>
+
+      <nav class="sidebar-nav" aria-label="主要功能">
+        <button type="button" class="nav-item is-active" data-page="site" id="navSite">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.6"/></svg>
+          </span>
+          <span class="nav-copy"><strong>整体选址</strong><small>地图 · 数据源 · 概览</small></span>
+          <span class="nav-index">01</span>
+        </button>
+        <button type="button" class="nav-item" data-page="solar" id="navSolar">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2.5V5M12 19v2.5M4.2 4.2l1.8 1.8M18 18l1.8 1.8M2.5 12H5M19 12h2.5M4.2 19.8 6 18M18 6l1.8-1.8"/></svg>
+          </span>
+          <span class="nav-copy"><strong>光资源分析</strong><small>阵列 · 倾角 · 等效小时</small></span>
+          <span class="nav-index">02</span>
+        </button>
+        <button type="button" class="nav-item" data-page="wind" id="navWind">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10.5a2.5 2.5 0 1 0-2.4-3.2"/><path d="M3 12h16a2.4 2.4 0 1 1-2.2 3.3"/><path d="M3 16h7.5a2.2 2.2 0 1 1-2.1 2.9"/></svg>
+          </span>
+          <span class="nav-copy"><strong>风资源分析</strong><small>100 m · 风玫瑰 · 机组</small></span>
+          <span class="nav-index">03</span>
+        </button>
+        <button type="button" class="nav-item" data-page="export" id="navExport">
+          <span class="nav-icon" aria-hidden="true">
+            <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 10.5 12 15l4.5-4.5"/><path d="M4 17v2a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-2"/></svg>
+          </span>
+          <span class="nav-copy"><strong>导出数据</strong><small>时间 · 光 · 风100m · 其他</small></span>
+          <span class="nav-index">04</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-context">
+        <div class="sidebar-context-head">
+          <span>当前场址</span>
+          <span class="sidebar-source-badge" id="sidebarSourceBadge">Open-Meteo</span>
+        </div>
+        <strong id="sidebarSiteName">北京</strong>
+        <span class="sidebar-coords" id="sidebarSiteCoords">37.70°N, 118.80°E</span>
+        <div class="sidebar-context-row"><span>统计时段</span><span id="sidebarPeriod">2025 年</span></div>
+        <button type="button" class="sidebar-site-btn" id="btnSidebarSite">修改选址 →</button>
+      </div>
+
+      <div class="sidebar-foot">
+        <span>本地计算</span><span>数据不上传</span><span>V0.09</span>
+      </div>
+    </aside>
+
+    <!-- 右侧主区域 -->
+    <div class="app-main">
+      <header class="app-topbar">
+        <div class="topbar-left">
+          <span class="topbar-brand">WindPVsource</span>
+          <span class="topbar-sep">/</span>
+          <span id="topbarPageName">整体选址</span>
+        </div>
+        <div class="topbar-right">
+          <span class="topbar-pill"><span class="pill-dot"></span><span id="topbarSite">自定义场址 · 37.70°N, 118.80°E</span></span>
+          <span class="topbar-pill" id="topbarSource">Open-Meteo</span>
+          <span class="topbar-pill" id="topbarPeriod">2025 年</span>
+        </div>
+      </header>
+
+      <main class="page-container">
+        <!-- ================= 页面 1：整体选址 ================= -->
+        <section class="app-page is-active" id="pageSite" data-page="site">
+          <div class="page-header">
+            <div>
+              <span class="eyebrow">01 · SITE &amp; DATA</span>
+              <h1>整体选址</h1>
+              <p>在地图上点选场址，选择气象数据源与统计时段，一次获取光资源与 100 米风资源基础评估。</p>
+            </div>
+            <div class="page-header-actions">
+              <span class="page-step-chip">地图选址</span>
+              <span class="page-step-chip">数据源</span>
+              <span class="page-step-chip">资源概览</span>
+            </div>
+          </div>
+
+          <div class="preview-notice" id="previewNotice" hidden>
+            <div class="preview-notice-icon" aria-hidden="true">!</div>
+            <div class="preview-notice-copy">
+              <strong>预览环境已切换为内置演示数据</strong>
+              <p>当前预览环境限制了对外部气象接口的直接访问，已自动载入北京 2025 演示数据（由 Open-Meteo 整理，非 SolarGIS 实测）。在本地打开 <code>index.html</code> 或部署到可访问外部接口的环境后，可实时获取 Open-Meteo / NASA POWER。</p>
+            </div>
+            <button type="button" class="preview-notice-btn" id="btnDismissPreviewNotice">知道了</button>
+          </div>
+
+          <div class="site-layout">
+            <section class="card map-card" aria-label="地图选址">
+              <div class="map-card-head">
+                <div>
+                  <h3>地图选址</h3>
+                  <p>点击地图拾取场址，坐标自动转换为 WGS84 并同步到场址输入</p>
+                </div>
+                <span class="map-coord-badge" id="mapCoordBadge">37.70°N, 118.80°E</span>
+              </div>
+              <div class="map-source-bar">
+                <label for="mapSourceSelect">地图源</label>
+                <select id="mapSourceSelect" class="map-source-select">
+                  <option value="amapVector" selected>高德矢量底图（默认 · 免 Key）</option>
+                  <option value="amapSatellite">高德卫星影像（免 Key）</option>
+                  <option value="chinaVector">中国简明矢量底板（离线）</option>
+                  <option value="tencent">腾讯地图（代理免 Key）</option>
+                  <option value="tianditu">天地图（需自有 Key）</option>
+                  <option value="amap">高德地图 JS API（需自有 Key）</option>
+                </select>
+                <span class="map-source-note" id="mapSourceNote">免 Key · 中国省级轮廓矢量底图，点击选点自动转 WGS84</span>
+              </div>
+              <div class="map-key-row" id="mapKeyRow" hidden>
+                <label for="mapKeyInput" id="mapKeyLabel">自有 Key</label>
+                <input type="text" id="mapKeyInput" class="map-key-input" autocomplete="off" spellcheck="false" placeholder="Please apply for your own key at the Tianditu Open Platform and replace this placeholder" />
+                <button type="button" class="map-key-btn" id="btnApplyMapKey">应用</button>
+                <a id="mapKeyApplyLink" class="map-key-link" href="https://lbs.tianditu.gov.cn/authorization/authorization.html" target="_blank" rel="noopener noreferrer">申请 Key</a>
+              </div>
+              <div class="map-stage">
+                <div id="siteMap" class="site-map"></div>
+                <div id="mapFallback" class="map-fallback" hidden>
+                  <div class="map-fallback-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-5.2 7-11a7 7 0 1 0-14 0c0 5.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>
+                  </div>
+                  <strong>地图服务未连接</strong>
+                  <p data-map-fallback-detail>请切换地图源或输入自有 Key；经纬度输入与预置场址仍可正常使用。</p>
+                  <span class="map-fallback-tip">经纬度输入、预置场址与全部计算功能不受影响</span>
+                </div>
+                <div class="map-overlay-hint" id="mapOverlayHint">点击地图拾取坐标 · 滚轮缩放 · 拖动平移 · 标准地图：高德地图</div>
+                <div class="map-zoom-tools" aria-label="地图缩放">
+                  <button type="button" id="btnMapZoomIn" title="放大" aria-label="放大">+</button>
+                  <button type="button" id="btnMapZoomOut" title="缩小" aria-label="缩小">−</button>
+                </div>
+                <button type="button" class="map-locate-btn" id="btnMapLocate">定位到当前坐标</button>
+              </div>
+              <div class="map-card-foot">
+                <span id="mapSourceFoot">底图：高德矢量底图（GCJ-02 → WGS84 自动转换） · © 高德地图</span>
+                <span id="mapStatusText">高德矢量底图加载中…</span>
+              </div>
+            </section>
+
+            <section class="card site-form-card" aria-label="场址与数据源设置">
+                        <div class="form-section">
+            <div class="section-heading">
+              <h3>场址位置</h3>
+              <span class="section-note" id="localOffsetNote">统计时区：UTC+08:00（按经度）</span>
+            </div>
+            <div class="field">
+              <label for="sitePreset">预置场址</label>
+              <select id="sitePreset">
+                <option value="beijing" selected>北京 · 华北温带季风</option>
+                <option value="shanghai">上海 · 华东亚热带</option>
+                <option value="lhasa">拉萨 · 青藏高原</option>
+                <option value="dunhuang">敦煌 · 甘西戈壁</option>
+                <option value="xining">西宁 · 西北高原</option>
+                <option value="urumqi">乌鲁木齐 · 西北干旱</option>
+                <option value="guangzhou">广州 · 华南湿热</option>
+                <option value="harbin">哈尔滨 · 东北高纬</option>
+                <option value="zhangbei">张北 · 坝上高原风区</option>
+                <option value="dabancheng">达坂城 · 新疆山谷风区</option>
+                <option value="jiuquan">酒泉 · 河西走廊风区</option>
+                <option value="rudong">如东近海 · 江苏海上风区</option>
+                <option value="custom">自定义坐标</option>
+              </select>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="latitude">纬度 (°N)</label>
+                <input id="latitude" type="number" inputmode="decimal" step="0.01" min="-90" max="90" value="37.70" required />
+              </div>
+              <div class="field">
+                <label for="longitude">经度 (°E)</label>
+                <input id="longitude" type="number" inputmode="decimal" step="0.01" min="-180" max="180" value="118.80" required />
+              </div>
+            </div>
+            <p class="field-hint">北纬为正、南纬为负；东经为正、西经为负。当地统计时区按经度自动取整。</p>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>统计时段</h3>
+              <div class="quick-chips" aria-label="快捷时段">
+                <button type="button" class="mini-chip" data-range="lastYear" id="quickLastYear">最近完整年</button>
+                <button type="button" class="mini-chip" data-range="last3y" id="quickLast3y">近三年</button>
+                <button type="button" class="mini-chip" data-range="yearBefore" id="quickYearBefore">2024 年</button>
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="startDate">开始日期</label>
+                <input id="startDate" type="date" value="2025-01-01" required />
+              </div>
+              <div class="field">
+                <label for="endDate">结束日期</label>
+                <input id="endDate" type="date" value="2025-12-31" required />
+              </div>
+            </div>
+            <p class="field-hint">在线源单次最多 5 年；商业数据源以导入文件覆盖时段为准。跨年时段结果按年均值展示。</p>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>气象数据源</h3>
+              <span class="section-note">2 个在线 · 2 个文件导入</span>
+            </div>
+            <div class="source-grid" id="sourceGrid" role="radiogroup" aria-label="气象数据源">
+              <label class="source-card is-selected" data-source="openMeteo">
+                <input type="radio" name="dataSource" value="openMeteo" checked />
+                <div class="source-top">
+                  <span class="source-name">Open-Meteo</span>
+                  <span class="source-flag flag-recommend">推荐</span>
+                </div>
+                <div class="source-tagline">ERA5 / IFS 再分析</div>
+                <div class="source-meta">逐小时 · 约 9–25 km</div>
+                <div class="source-status status-live"><span class="status-dot"></span>免费在线</div>
+              </label>
+              <label class="source-card" data-source="nasaPower">
+                <input type="radio" name="dataSource" value="nasaPower" />
+                <div class="source-top">
+                  <span class="source-name">NASA POWER</span>
+                  <span class="source-flag flag-free">免费</span>
+                </div>
+                <div class="source-tagline">MERRA-2 再分析</div>
+                <div class="source-meta">逐小时 · 0.5° × 0.625°</div>
+                <div class="source-status status-live"><span class="status-dot"></span>免费在线</div>
+              </label>
+              <label class="source-card" data-source="solargis">
+                <input type="radio" name="dataSource" value="solargis" />
+                <div class="source-top">
+                  <span class="source-name">SolarGIS</span>
+                  <span class="source-flag flag-commercial">商业</span>
+                </div>
+                <div class="source-tagline">卫星校正 · 高精度</div>
+                <div class="source-meta">逐小时 · 最高约 250 m</div>
+                <div class="source-status status-import"><span class="status-dot"></span>文件导入</div>
+              </label>
+              <label class="source-card" data-source="meteonorm">
+                <input type="radio" name="dataSource" value="meteonorm" />
+                <div class="source-top">
+                  <span class="source-name">Meteonorm</span>
+                  <span class="source-flag flag-commercial">商业</span>
+                </div>
+                <div class="source-tagline">TMY 典型气象年</div>
+                <div class="source-meta">逐小时 · 站点插值 + 卫星</div>
+                <div class="source-status status-import"><span class="status-dot"></span>文件导入</div>
+              </label>
+            </div>
+            <p class="source-detail" id="sourceDetail">全球逐小时再分析数据，免费且无需密钥，适合快速评估与方案比选。</p>
+
+            <div class="import-panel" id="importPanel" hidden>
+              <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="选择或拖入气象数据文件">
+                <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M12 16V4M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15v3a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-3"/>
+                </svg>
+                <div class="dropzone-title"><strong>拖入数据文件</strong>，或<span>点击选择</span></div>
+                <div class="dropzone-sub">支持 CSV / TSV / EPW / TMY3 · 需逐小时数据 · 文件仅在浏览器本地解析</div>
+                <input type="file" id="fileInput" accept=".csv,.txt,.tsv,.epw,.tmy,.tmy3" hidden />
+              </div>
+              <div class="import-toolbar">
+                <button type="button" class="link-btn" id="btnLoadSample">载入演示文件</button>
+                <button type="button" class="link-btn link-muted" id="btnClearImport" hidden>清除文件</button>
+                <span class="import-demo-note" id="importDemoNote"></span>
+              </div>
+              <div class="file-info" id="fileInfo" hidden></div>
+              <details class="import-options">
+                <summary>导入设置与格式要求</summary>
+                <div class="import-options-body">
+                  <div class="field">
+                    <label for="importTimestampMeaning">时间戳含义（CSV）</label>
+                    <select id="importTimestampMeaning">
+                      <option value="start" selected>时段起点（如 00:00 代表 00:00–01:00）</option>
+                      <option value="end">时段终点（如 01:00 代表 00:00–01:00）</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="importTimeBasis">无时区时间戳的时间基准</label>
+                    <select id="importTimeBasis">
+                      <option value="auto" selected>自动：按场址当地标准时</option>
+                      <option value="utc">按 UTC 处理</option>
+                    </select>
+                  </div>
+                  <div class="field">
+                    <label for="importRadiationUnit">辐照单位</label>
+                    <select id="importRadiationUnit">
+                      <option value="auto" selected>自动识别（W/m² 或 kWh/m²）</option>
+                      <option value="wm2">W/m²</option>
+                      <option value="kwhm2">kWh/m²（逐时值）</option>
+                    </select>
+                  </div>
+                  <p class="field-hint">CSV 表头需含时间列与 GHI 列；支持 time / datetime、date + time、year + month + day + hour 等写法。可选 DNI、DHI、TEMP、WS、RH；若缺少 DNI/DHI，将按 GHI 闭合或 Erbs 模型分解。文件中的 GTI 列会被忽略，斜面辐照按本页设置的倾角与方位角重新计算。</p>
+                </div>
+              </details>
+              <div class="import-error" id="importError" hidden></div>
+            </div>
+            <p class="privacy-note">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></svg>
+              SolarGIS 与 Meteonorm 为商业数据，本工具不内置其在线接口；请导入您已获授权的导出文件。所有计算在浏览器本地完成。
+            </p>
+          </div>
+              <div class="site-assess-bar">
+                <button type="button" class="btn btn-primary btn-assess" id="btnSiteAssess">
+                  <span class="btn-analyze-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/></svg>
+                  </span>
+                  <span id="btnSiteAssessText">开始评估</span>
+                </button>
+                <div class="status-line" id="siteStatusLine" role="status" aria-live="polite">
+                  <span class="status-indicator"></span>
+                  <span id="siteStatusText">准备就绪</span>
+                </div>
+              </div>
+            </section>
+          </div>
+
+          <section class="site-overview-section" aria-label="场址资源概览">
+            <div class="section-title-row">
+              <div>
+                <h2>场址资源概览</h2>
+                <p>完成整体选址评估后，这里汇总光资源与 100 米风资源基础结论，并可进入详细分析或导出。</p>
+              </div>
+              <button type="button" class="btn btn-ghost" id="btnGoExportFromSite">前往导出数据 →</button>
+            </div>
+            <div id="siteOverview"></div>
+          </section>
+        </section>
+
+        <!-- ================= 页面 2：光资源分析 ================= -->
+        <section class="app-page" id="pageSolar" data-page="solar" hidden>
+          <div class="page-header">
+            <div>
+              <span class="eyebrow">02 · SOLAR RESOURCE</span>
+              <h1>光资源分析</h1>
+              <p>基于整体选址的场址、时段与数据源，自定义光伏阵列、倾角与方位角，逐时计算等效利用小时数。</p>
+            </div>
+            <div class="page-header-actions">
+              <button type="button" class="btn btn-secondary btn-header" id="btnSolarBackToSite">← 修改选址</button>
+            </div>
+          </div>
+          <div class="site-context-strip" id="solarSiteContext"></div>
+
+          <div class="solar-workspace">
+            <aside class="control-panel solar-control-panel" aria-label="光伏参数设置">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">PV SETUP</span>
+                  <h2>光伏参数</h2>
+                </div>
+                <span class="panel-badge">2 步配置</span>
+              </div>
+              <nav class="step-tabs two-tabs" role="tablist" aria-label="光伏参数配置步骤">
+                <button type="button" class="step-tab is-active" role="tab" aria-selected="true" data-step="array" id="stepTabArray">
+                  <span class="step-number">1</span>
+                  <span class="step-label">阵列与朝向</span>
+                </button>
+                <button type="button" class="step-tab" role="tab" aria-selected="false" data-step="loss" id="stepTabLoss">
+                  <span class="step-number">2</span>
+                  <span class="step-label">损失与模型</span>
+                </button>
+              </nav>
+              <div class="panel-body" id="panelBody">
+                        <section class="step-pane is-active" id="paneArray" role="tabpanel" aria-labelledby="stepTabArray">
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>装机容量与容配比</h3>
+              <span class="section-note">两项均可自定义</span>
+            </div>
+
+            <div class="field-row field-row-3">
+              <div class="field">
+                <label for="dcCapacityMw">直流装机容量 (MWp)</label>
+                <input id="dcCapacityMw" type="number" inputmode="decimal" step="0.01" min="0.01" max="2000" value="1.20" />
+              </div>
+              <div class="field">
+                <label for="dcAcRatio">容配比（直流 / 交流）</label>
+                <input id="dcAcRatio" type="number" inputmode="decimal" step="0.01" min="1" max="2.5" value="1.20" />
+              </div>
+              <div class="field field-readonly">
+                <label>交流额定容量</label>
+                <div class="readonly-value" id="acCapacityText">1.00 MW</div>
+              </div>
+            </div>
+            <p class="field-hint">直流装机容量与容配比均可调整，交流额定容量 = 直流装机 ÷ 容配比。容配比越高，逆变器越容易在正午达到额定功率并发生限发削峰；模型按逐时直流功率与逆变器效率曲线计算。</p>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>安装朝向</h3>
+              <span class="section-note">固定式支架</span>
+            </div>
+
+            <div class="orientation-card">
+              <div class="compass-wrap">
+                <svg viewBox="0 0 200 200" class="compass-svg" role="img" aria-label="光伏阵列朝向示意图">
+                  <defs>
+                    <linearGradient id="panelGradient" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stop-color="#fcd34d"/>
+                      <stop offset="100%" stop-color="#f59e0b"/>
+                    </linearGradient>
+                    <marker id="compassArrowHead" markerWidth="8" markerHeight="8" refX="5" refY="3" orient="auto">
+                      <path d="M0,0 L6,3 L0,6 Z" fill="#0f3d56"/>
+                    </marker>
+                  </defs>
+                  <circle cx="100" cy="100" r="86" class="compass-ring"/>
+                  <circle cx="100" cy="100" r="66" class="compass-ring-inner"/>
+                  <g class="compass-ticks">
+                    <line x1="100" y1="14" x2="100" y2="23"/><line x1="100" y1="177" x2="100" y2="186"/>
+                    <line x1="14" y1="100" x2="23" y2="100"/><line x1="177" y1="100" x2="186" y2="100"/>
+                    <line x1="143" y1="22" x2="138" y2="29"/><line x1="57" y1="22" x2="62" y2="29"/>
+                    <line x1="143" y1="178" x2="138" y2="171"/><line x1="57" y1="178" x2="62" y2="171"/>
+                    <line x1="22" y1="57" x2="29" y2="62"/><line x1="22" y1="143" x2="29" y2="138"/>
+                    <line x1="178" y1="57" x2="171" y2="62"/><line x1="178" y1="143" x2="171" y2="138"/>
+                  </g>
+                  <text x="100" y="38" class="compass-cardinal">北</text>
+                  <text x="165" y="104" class="compass-cardinal">东</text>
+                  <text x="100" y="170" class="compass-cardinal">南</text>
+                  <text x="35" y="104" class="compass-cardinal">西</text>
+                  <g id="compassPanelGroup">
+                    <line x1="100" y1="100" x2="100" y2="162" class="compass-arrow" marker-end="url(#compassArrowHead)"/>
+                    <rect x="57" y="77" width="86" height="46" rx="6" fill="url(#panelGradient)" stroke="#b45309" stroke-width="1.4"/>
+                    <path d="M100 77v46M86 77v46M72 77v46M114 77v46M128 77v46M57 92h86M57 108h86" stroke="#78350f" stroke-opacity="0.32" stroke-width="1"/>
+                  </g>
+                  <circle cx="100" cy="100" r="4.5" fill="#0f3d56" stroke="#ffffff" stroke-width="1.5"/>
+                </svg>
+              </div>
+              <div class="orientation-readout">
+                <div class="orientation-main" id="orientationMain">正南 · 倾角 30°</div>
+                <p id="orientationDesc">组件朝向正南，倾角 30°（0° 水平，90° 垂直）。</p>
+                <div class="orientation-tags">
+                  <span id="orientationAzTag">方位角 0°</span>
+                  <span>0° = 正南，西为正</span>
+                </div>
+              </div>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="tiltRange">组件倾角</label>
+                <div class="inline-number">
+                  <input id="tiltDeg" type="number" inputmode="decimal" step="0.5" min="0" max="90" value="30" aria-label="组件倾角数值" />
+                  <span>°</span>
+                </div>
+              </div>
+              <input id="tiltRange" type="range" min="0" max="90" step="1" value="30" />
+              <div class="range-scale"><span>0° 水平</span><span>30°</span><span>60°</span><span>90° 垂直</span></div>
+            </div>
+
+            <div class="slider-field">
+              <div class="slider-head">
+                <label for="azimuthRange">组件方位角</label>
+                <div class="inline-number">
+                  <input id="azimuthDeg" type="number" inputmode="decimal" step="1" min="-180" max="180" value="0" aria-label="组件方位角数值" />
+                  <span>°</span>
+                </div>
+              </div>
+              <input id="azimuthRange" type="range" min="-180" max="180" step="1" value="0" />
+              <div class="azimuth-presets">
+                <button type="button" class="mini-chip" data-azimuth="-90">正东 -90°</button>
+                <button type="button" class="mini-chip" data-azimuth="0">正南 0°</button>
+                <button type="button" class="mini-chip" data-azimuth="90">正西 90°</button>
+                <button type="button" class="mini-chip" data-azimuth="180">正北 180°</button>
+              </div>
+            </div>
+            <p class="field-hint">方位角以正南为 0°，向东为负、向西为正；正北为 ±180°。该约定与 Open-Meteo 一致，但与部分商业软件（以正北为 0° 顺时针）不同，导入数据时请以本页倾角/方位角为准。</p>
+
+            <div class="optimize-box">
+              <button type="button" class="btn btn-secondary btn-optimize" id="btnOptimize">
+                <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 3 1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8z"/><path d="m19 16 .8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/></svg>
+                <span id="btnOptimizeText">自动寻优倾角与方位角</span>
+              </button>
+              <p class="field-hint">基于当前所选时段的气象数据，搜索净发电量最大的固定式倾角与方位角组合。寻优结果为样本内最优，不代表长期最优。</p>
+              <div class="optimize-result" id="optimizeResult" hidden></div>
+            </div>
+          </div>
+        </section>
+
+        <!-- 步骤 3：损失与模型 -->
+        <section class="step-pane" id="paneLoss" role="tabpanel" aria-labelledby="stepTabLoss" hidden>
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>系统损失</h3>
+              <div class="segmented" id="lossModeSegmented" role="group" aria-label="损失设置方式">
+                <button type="button" class="seg-btn is-active" data-loss-mode="itemized">分项设置</button>
+                <button type="button" class="seg-btn" data-loss-mode="composite">综合折减率</button>
+              </div>
+            </div>
+
+            <div id="itemizedLossFields">
+              <div class="field-row">
+                <div class="field">
+                  <label for="lossSoiling">污损与遮挡 (%)</label>
+                  <input id="lossSoiling" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="3.0" />
+                </div>
+                <div class="field">
+                  <label for="lossMismatch">失配与直流线损 (%)</label>
+                  <input id="lossMismatch" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="2.0" />
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="lossLowIrradiance">低辐照与光谱 (%)</label>
+                  <input id="lossLowIrradiance" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="1.5" />
+                </div>
+                <div class="field">
+                  <label for="lossIam">入射角反射 IAM (%)</label>
+                  <input id="lossIam" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="1.5" />
+                </div>
+              </div>
+              <div class="field-row">
+                <div class="field">
+                  <label for="lossAvailability">系统可利用率损失 (%)</label>
+                  <input id="lossAvailability" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="1.0" />
+                </div>
+                <div class="field">
+                  <label for="lossAc">交流与升压线损 (%)</label>
+                  <input id="lossAc" type="number" inputmode="decimal" step="0.1" min="0" max="30" value="1.5" />
+                </div>
+              </div>
+              <div class="loss-total-line">
+                <span>分项合计（不含温度、逆变器与限发）</span>
+                <strong id="itemizedTotalText">10.06%</strong>
+              </div>
+            </div>
+
+            <div id="compositeLossFields" hidden>
+              <div class="field">
+                <label for="compositeLossRate">综合折减率 (%)</label>
+                <input id="compositeLossRate" type="number" inputmode="decimal" step="0.5" min="0" max="60" value="11.0" />
+              </div>
+              <p class="field-hint">汇总污损、遮挡、失配、直流/交流线损、可利用率、低辐照与光谱等全部非温度损失，按 (1 − 折减率) 一次性折算；不含温度修正、逆变器效率与限发削峰。常规固定式系统取 8%–14%。</p>
+            </div>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>组件与逆变器</h3>
+              <span class="section-note">关键电气参数</span>
+            </div>
+            <div class="field-row">
+              <div class="field">
+                <label for="tempCoefficientPct">功率温度系数 |γ| (%/°C)</label>
+                <input id="tempCoefficientPct" type="number" inputmode="decimal" step="0.01" min="0.10" max="0.60" value="0.35" />
+              </div>
+              <div class="field">
+                <label for="albedo">地面反照率 ρ</label>
+                <input id="albedo" type="number" inputmode="decimal" step="0.01" min="0.05" max="0.90" value="0.20" />
+              </div>
+            </div>
+            <div class="field">
+              <label for="transpositionModel">斜面辐照转换模型</label>
+              <select id="transpositionModel">
+                <option value="hay-davies" selected>Hay-Davies（各向异性天空，推荐）</option>
+                <option value="isotropic">Liu-Jordan（各向同性天空）</option>
+              </select>
+            </div>
+            <p class="field-hint">组件温度采用 Faiman 模型：T_cell = T_air + G_POA / (25 + 6.84 × v_wind)。功率温度系数按负值参与计算：P = P_STC × (G_POA/1000) × [1 − γ × (T_cell − 25)]。</p>
+          </div>
+
+          <div class="form-section">
+            <div class="section-heading">
+              <h3>固定模型假设</h3>
+              <span class="section-note">透明可复现</span>
+            </div>
+            <div class="assumption-list">
+              <div class="assumption-row"><span>时间步长</span><strong>逐小时，区间中点计算太阳位置</strong></div>
+              <div class="assumption-row"><span>逆变器</span><strong>98% 峰值效率 + 部分负载曲线 + 限发削峰</strong></div>
+              <div class="assumption-row"><span>交流侧容量</span><strong>直流装机 ÷ 容配比</strong></div>
+              <div class="assumption-row"><span>支架形式</span><strong>固定式，无跟踪、无地形/阵列间阴影</strong></div>
+              <div class="assumption-row"><span>衰减与可用率</span><strong>不含年衰减；可利用率损失已单列</strong></div>
+            </div>
+            <p class="field-hint">损失参数只影响发电量、PR 与等效小时，不影响 GHI、GTI 等辐照资源指标；修改倾角、方位角或损失后，若场址与时段未变，将复用已获取的气象数据，无需重新请求。</p>
+          </div>
+        </section>
+              </div>
+              <div class="panel-footer">
+                <div class="config-summary" id="configSummary"></div>
+                <button type="button" class="btn btn-primary btn-analyze" id="btnAnalyze">
+                  <span class="btn-analyze-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2.5M12 19.5V22M4.93 4.93l1.77 1.77M17.3 17.3l1.77 1.77M2 12h2.5M19.5 12H22M4.93 19.07l1.77-1.77M17.3 6.7l1.77-1.77"/></svg>
+                  </span>
+                  <span id="btnAnalyzeText">开始计算</span>
+                </button>
+                <div class="status-line" id="statusLine" role="status" aria-live="polite">
+                  <span class="status-indicator"></span>
+                  <span id="statusText">准备就绪</span>
+                </div>
+              </div>
+            </aside>
+
+            <section class="results-panel" id="resultsPanel" aria-label="光资源评估结果">
+              <div id="resultsContent"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= 页面 3：风资源分析 ================= -->
+        <section class="app-page" id="pageWind" data-page="wind" hidden>
+          <div class="page-header">
+            <div>
+              <span class="eyebrow">03 · WIND RESOURCE</span>
+              <h1>风资源分析</h1>
+              <p>基于整体选址的 100 米风速与风向，评估平均风速、风功率密度、Weibull 分布、风玫瑰与参考机组等效小时。</p>
+            </div>
+            <div class="page-header-actions">
+              <button type="button" class="btn btn-secondary btn-header" id="btnWindBackToSite">← 修改选址</button>
+            </div>
+          </div>
+          <div class="site-context-strip" id="windSiteContext"></div>
+
+          <div class="solar-workspace wind-workspace">
+            <aside class="control-panel wind-control-panel" aria-label="风资源参数设置">
+              <div class="panel-head">
+                <div>
+                  <span class="eyebrow">WIND SETUP</span>
+                  <h2>风资源参数</h2>
+                </div>
+                <span class="panel-badge">100 m 轮毂</span>
+              </div>
+              <div class="panel-body">
+                <div class="form-section">
+                  <div class="section-heading">
+                    <h3>参考风电机组</h3>
+                    <span class="section-note">简化三次方功率曲线</span>
+                  </div>
+                  <div class="field">
+                    <label for="windTurbinePreset">常用机型</label>
+                    <select id="windTurbinePreset">
+                      <option value="5.0,160,3,11.5,25" selected>5.0 MW · Ø160 m（低风速陆上）</option>
+                      <option value="6.25,180,3,11.8,25">6.25 MW · Ø180 m（中低风速陆上）</option>
+                      <option value="8.0,200,3,12.0,25">8.0 MW · Ø200 m（大容量陆上）</option>
+                      <option value="custom">自定义参数…</option>
+                    </select>
+                  </div>
+                  <div class="field-row">
+                    <div class="field">
+                      <label for="windRatedMw">单机容量 (MW)</label>
+                      <input id="windRatedMw" type="number" inputmode="decimal" step="0.1" min="0.5" max="20" value="5.0" />
+                    </div>
+                    <div class="field">
+                      <label for="windRotorM">叶轮直径 (m)</label>
+                      <input id="windRotorM" type="number" inputmode="decimal" step="1" min="30" max="300" value="160" />
+                    </div>
+                  </div>
+                  <div class="field-row field-row-3">
+                    <div class="field">
+                      <label for="windCutIn">切入风速 (m/s)</label>
+                      <input id="windCutIn" type="number" inputmode="decimal" step="0.1" min="1" max="8" value="3.0" />
+                    </div>
+                    <div class="field">
+                      <label for="windRatedMs">额定风速 (m/s)</label>
+                      <input id="windRatedMs" type="number" inputmode="decimal" step="0.1" min="6" max="20" value="11.5" />
+                    </div>
+                    <div class="field">
+                      <label for="windCutOut">切出风速 (m/s)</label>
+                      <input id="windCutOut" type="number" inputmode="decimal" step="0.5" min="12" max="40" value="25" />
+                    </div>
+                  </div>
+                  <div class="array-summary">
+                    <div class="array-summary-main">
+                      <span class="summary-label">参考机组</span>
+                      <strong id="windTurbineSummary">5.0 MW · Ø160 m · 比功率 249 W/m²</strong>
+                    </div>
+                    <div class="array-summary-sub">
+                      <span class="summary-label">功率曲线</span>
+                      <span id="windTurbineCurveSummary">3.0 → 11.5 → 25.0 m/s（切入 / 额定 / 切出）</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div class="form-section">
+                  <div class="section-heading">
+                    <h3>折减与计算口径</h3>
+                    <span class="section-note">100 m 轮毂高度</span>
+                  </div>
+                  <div class="field">
+                    <label for="windLossRate">综合折减率 (%)</label>
+                    <input id="windLossRate" type="number" inputmode="decimal" step="0.5" min="0" max="60" value="12.0" />
+                  </div>
+                  <p class="field-hint">汇总尾流、可利用率、电气线损、限电等全部损失，按 (1 − 折减率) 折算；常规陆上风电取 10%–15%。</p>
+                  <div class="assumption-list" style="margin-top:10px;">
+                    <div class="assumption-row"><span>轮毂高度</span><strong>100 m（固定）</strong></div>
+                    <div class="assumption-row"><span>空气密度</span><strong>由气温与场址海拔逐时计算</strong></div>
+                    <div class="assumption-row"><span>风速来源</span><strong>Open-Meteo 100 m 风速；NASA 由 10/50 m 幂律外推</strong></div>
+                    <div class="assumption-row"><span>风向约定</span><strong>来向，0° 北，顺时针</strong></div>
+                    <div class="assumption-row"><span>功率曲线</span><strong>简化三次方模型，非厂家曲线</strong></div>
+                  </div>
+                </div>
+              </div>
+              <div class="panel-footer">
+                <div class="config-summary" id="windConfigSummary"></div>
+                <button type="button" class="btn btn-primary btn-analyze" id="btnWindAnalyze">
+                  <span class="btn-analyze-icon" aria-hidden="true">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 8h10.5a2.5 2.5 0 1 0-2.4-3.2"/><path d="M3 12h16a2.4 2.4 0 1 1-2.2 3.3"/><path d="M3 16h7.5a2.2 2.2 0 1 1-2.1 2.9"/></svg>
+                  </span>
+                  <span id="btnWindAnalyzeText">开始计算风资源</span>
+                </button>
+                <div class="status-line" id="windStatusLine" role="status" aria-live="polite">
+                  <span class="status-indicator"></span>
+                  <span id="windStatusText">准备就绪</span>
+                </div>
+              </div>
+            </aside>
+
+            <section class="results-panel" id="windResultsPanel" aria-label="风资源评估结果">
+              <div id="windResultsContent"></div>
+            </section>
+          </div>
+        </section>
+
+        <!-- ================= 页面 4：导出数据 ================= -->
+        <section class="app-page" id="pageExport" data-page="export" hidden>
+          <div class="page-header">
+            <div>
+              <span class="eyebrow">04 · EXPORT DATA</span>
+              <h1>导出数据</h1>
+              <p>按“时间 → 光资源（GHI）→ 风资源（100米处）→ 其他”的固定列顺序，导出逐时明细或汇总结果。</p>
+            </div>
+            <div class="page-header-actions">
+              <button type="button" class="btn btn-secondary btn-header" id="btnExportBackToSite">← 修改选址</button>
+            </div>
+          </div>
+          <div class="site-context-strip" id="exportSiteContext"></div>
+
+          <div class="export-layout">
+            <section class="card export-order-card" aria-label="导出列顺序">
+              <div class="card-heading">
+                <div>
+                  <h3>导出列顺序</h3>
+                  <p>列顺序固定为四个分组；勾选需要导出的逐时列，汇总 CSV 仍按四组输出</p>
+                </div>
+                <span class="heading-badge" id="exportColumnCountBadge">— 列</span>
+              </div>
+              <div class="export-selection-bar">
+                <span id="exportSelectionHint">默认勾选 3 项 · 逐时 CSV 仅导出勾选列</span>
+                <div class="export-selection-actions">
+                  <button type="button" class="export-selection-action" id="btnSelectAllExportColumns">全选</button>
+                  <button type="button" class="export-selection-action" id="btnResetExportColumns">恢复默认 3 项</button>
+                </div>
+              </div>
+              <div class="export-groups" id="exportGroups"></div>
+              <div class="export-actions-bar">
+                <div class="status-line" id="exportStatusLine" role="status" aria-live="polite">
+                  <span class="status-indicator"></span>
+                  <span id="exportStatusText">准备导出数据…</span>
+                </div>
+                <div class="export-buttons">
+                  <button type="button" class="btn btn-secondary" id="btnPrepareExport">准备导出数据</button>
+                  <button type="button" class="btn btn-secondary" id="btnExportHourlyGrouped">导出逐时数据 CSV</button>
+                  <button type="button" class="btn btn-primary" id="btnExportSummaryGrouped">导出汇总数据 CSV</button>
+                </div>
+              </div>
+              <p class="field-hint">逐时 CSV 包含所选时段的全部小时记录；汇总 CSV 依次包含时间与场址、光资源（GHI）、风资源（100米处）、其他参数及对应月度表。</p>
+            </section>
+
+            <section class="card export-preview-card" aria-label="导出数据预览">
+              <div class="card-heading">
+                <div>
+                  <h3>数据预览</h3>
+                  <p id="exportPreviewSubtitle">显示前 8 行，列顺序与导出文件一致</p>
+                </div>
+                <span class="heading-badge" id="exportRowCountBadge">— 行</span>
+              </div>
+              <div class="export-preview-scroll" id="exportPreview"></div>
+            </section>
+          </div>
+        </section>
+      </main>
+
+      <footer class="app-footer">
+        <div class="footer-inner">
+          <span>WindPVsource · 风光资源评估平台</span>
+          <span>结果基于所选气象数据与模型假设，适用于前期方案比选与资源初判，不替代银行级可融资性评估。</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <div class="toast-container" id="toastContainer" aria-live="polite" aria-atomic="true"></div>
+
+  <noscript>
+    <div class="noscript-banner">本计算平台需要启用 JavaScript 才能运行。</div>
+  </noscript>
+
+  <script src="vendor/echarts.min.js"></script>
+  <script src="samples/sample-files.js"></script>
+  <script src="js/solar-model.js"></script>
+  <script src="js/wind-model.js"></script>
+  <script src="js/data-importer.js"></script>
+  <script src="js/data-sources.js"></script>
+  <script src="js/export-builder.js"></script>
+  <script src="js/china-vector-map.js"></script>
+  <script src="js/tile-map.js"></script>
+  <script src="js/map-picker.js"></script>
+  <script src="js/charts.js"></script>
+  <script src="js/wind-charts.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>
