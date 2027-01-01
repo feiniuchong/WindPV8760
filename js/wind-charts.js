@@ -2,9 +2,32 @@
  * WindPVsource 风资源图表
  * 依赖本地 vendor/echarts.min.js
  */
+/*
+ * echarts 改为运行时延迟解析：vendor/echarts.min.js 由 index.html 按需注入，
+ * 首屏无需下载 1 MB 图表库；调用图表功能前 ensureEcharts() 保证已加载。
+ */
 (function (root, factory) {
-  root.PVWindCharts = factory(root.echarts);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (echarts) {
+  root.PVWindCharts = factory(root);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  function echartsRef() {
+    return root.echarts || null;
+  }
+  function ensureEcharts() {
+    return Boolean(echartsRef());
+  }
+
+  function linearGradient(x1, y1, x2, y2, colorStops, fallbackColor) {
+    var echartsLib = echartsRef();
+    if (echartsLib && echartsLib.graphic && typeof echartsLib.graphic.LinearGradient === 'function') {
+      try {
+        return new echartsLib.graphic.LinearGradient(x1, y1, x2, y2, colorStops);
+      } catch (error) {
+        // 极端时序下 ECharts 内部对象未就绪，退回纯色渐变端点中间值
+        return fallbackColor || colorStops[colorStops.length - 1].color;
+      }
+    }
+    return fallbackColor || (colorStops.length ? colorStops[colorStops.length - 1].color : '#0f3d56');
+  }
   'use strict';
 
   const FONT_FAMILY = '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -56,16 +79,16 @@
   }
 
   function getChartInstance(containerId) {
-    if (!echarts) {
+    if (!ensureEcharts()) {
       return null;
     }
     const container = document.getElementById(containerId);
     if (!container) {
       return null;
     }
-    let chartInstance = echarts.getInstanceByDom(container);
+    let chartInstance = echartsRef().getInstanceByDom(container);
     if (!chartInstance) {
-      chartInstance = echarts.init(container, null, { renderer: 'canvas' });
+      chartInstance = echartsRef().init(container, null, { renderer: 'canvas' });
       CHART_INSTANCES.set(containerId, chartInstance);
     }
     return chartInstance;
@@ -163,10 +186,10 @@
             data: speedData,
             itemStyle: {
               borderRadius: [5, 5, 0, 0],
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: '#2a7899' },
                 { offset: 1, color: '#0f3d56' }
-              ])
+              ], '#0f3d56')
             }
           },
           {
@@ -274,15 +297,15 @@
             borderRadius: [2, 2, 0, 0],
             color: function (params) {
               if (isEnergyMode) {
-                return new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+                return linearGradient(0, 0, 1, 0, [
                   { offset: 0, color: '#f59e0b' },
                   { offset: 1, color: '#fbbf24' }
-                ]);
+                ], '#0f3d56');
               }
-              return new echarts.graphic.LinearGradient(0, 0, 1, 0, [
+              return linearGradient(0, 0, 1, 0, [
                 { offset: 0, color: '#0f3d56' },
                 { offset: 1, color: '#2a7899' }
-              ]);
+              ], '#0f3d56');
             }
           },
           emphasis: { itemStyle: { color: '#f97316' } }
@@ -386,10 +409,10 @@
             barWidth: '70%',
             itemStyle: {
               borderRadius: [2, 2, 0, 0],
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: '#2a7899' },
                 { offset: 1, color: '#0f3d56' }
-              ])
+              ], '#0f3d56')
             }
           },
           {
@@ -470,10 +493,10 @@
             lineStyle: { width: 2.6, color: '#0f3d56' },
             itemStyle: { color: '#0f3d56' },
             areaStyle: {
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: 'rgba(15,61,86,0.16)' },
                 { offset: 1, color: 'rgba(15,61,86,0.02)' }
-              ])
+              ], '#0f3d56')
             },
             markLine: {
               silent: true,
@@ -506,7 +529,7 @@
   }
 
   function renderAll(windResult, turbineConfig, roseMode) {
-    if (!echarts || !windResult) {
+    if (!ensureEcharts() || !windResult) {
       return;
     }
     windChartContext = { windResult: windResult, turbineConfig: turbineConfig };

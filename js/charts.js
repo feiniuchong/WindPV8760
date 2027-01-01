@@ -2,9 +2,32 @@
  * PVYield 图表渲染
  * 依赖本地 vendor/echarts.min.js
  */
+/*
+ * echarts 改为运行时延迟解析：vendor/echarts.min.js 由 index.html 按需注入，
+ * 首屏无需下载 1 MB 图表库；调用图表功能前 ensureEcharts() 保证已加载。
+ */
 (function (root, factory) {
-  root.PVCharts = factory(root.echarts);
-})(typeof globalThis !== 'undefined' ? globalThis : this, function (echarts) {
+  root.PVCharts = factory(root);
+})(typeof globalThis !== 'undefined' ? globalThis : this, function (root) {
+  function echartsRef() {
+    return root.echarts || null;
+  }
+  function ensureEcharts() {
+    return Boolean(echartsRef());
+  }
+
+  function linearGradient(x1, y1, x2, y2, colorStops, fallbackColor) {
+    var echartsLib = echartsRef();
+    if (echartsLib && echartsLib.graphic && typeof echartsLib.graphic.LinearGradient === 'function') {
+      try {
+        return new echartsLib.graphic.LinearGradient(x1, y1, x2, y2, colorStops);
+      } catch (error) {
+        // 极端时序下 ECharts 内部对象未就绪，退回纯色渐变端点中间值
+        return fallbackColor || colorStops[colorStops.length - 1].color;
+      }
+    }
+    return fallbackColor || (colorStops.length ? colorStops[colorStops.length - 1].color : '#0f3d56');
+  }
   'use strict';
 
   const FONT_FAMILY = '"Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif';
@@ -68,16 +91,16 @@
   }
 
   function getChartInstance(containerId) {
-    if (!echarts) {
+    if (!ensureEcharts()) {
       return null;
     }
     const container = document.getElementById(containerId);
     if (!container) {
       return null;
     }
-    let chartInstance = echarts.getInstanceByDom(container);
+    let chartInstance = echartsRef().getInstanceByDom(container);
     if (!chartInstance) {
-      chartInstance = echarts.init(container, null, { renderer: 'canvas' });
+      chartInstance = echartsRef().init(container, null, { renderer: 'canvas' });
       CHART_INSTANCES.set(containerId, chartInstance);
     }
     return chartInstance;
@@ -182,10 +205,10 @@
             data: equivalentHoursData,
             itemStyle: {
               borderRadius: [5, 5, 0, 0],
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: '#2a7899' },
                 { offset: 1, color: '#0f3d56' }
-              ])
+              ], '#0f3d56')
             },
             emphasis: { itemStyle: { color: '#f59e0b' } }
           },
@@ -292,10 +315,10 @@
             data: ghiData,
             itemStyle: {
               borderRadius: [4, 4, 0, 0],
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: '#b8cbd7' },
                 { offset: 1, color: '#8fa8b9' }
-              ])
+              ], '#0f3d56')
             }
           },
           {
@@ -305,10 +328,10 @@
             data: gtiData,
             itemStyle: {
               borderRadius: [4, 4, 0, 0],
-              color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+              color: linearGradient(0, 0, 0, 1, [
                 { offset: 0, color: '#fbbf24' },
                 { offset: 1, color: '#f59e0b' }
-              ])
+              ], '#0f3d56')
             }
           }
         ],
@@ -427,10 +450,10 @@
           lineStyle: { width: 2.4, color: '#f59e0b' },
           itemStyle: { color: '#f59e0b' },
           areaStyle: {
-            color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
+            color: linearGradient(0, 0, 0, 1, [
               { offset: 0, color: 'rgba(245,158,11,0.22)' },
               { offset: 1, color: 'rgba(245,158,11,0.02)' }
-            ])
+            ], '#0f3d56')
           }
         },
         {
@@ -693,7 +716,7 @@
                 width: barWidth,
                 height: Math.max(1.2, Math.abs(endCoordinate[1] - startCoordinate[1]))
               };
-              const clippedRect = echarts.graphic.clipRectByRect(rawRect, {
+              const clippedRect = echartsRef().graphic.clipRectByRect(rawRect, {
                 x: params.coordSys.x,
                 y: params.coordSys.y,
                 width: params.coordSys.width,
@@ -730,7 +753,7 @@
   }
 
   function renderAll(result, dcCapacityKwp, selectedMonth) {
-    if (!echarts) {
+    if (!ensureEcharts()) {
       return;
     }
     renderMonthlyChart(result);

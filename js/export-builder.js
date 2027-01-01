@@ -425,7 +425,7 @@
     rows.push(buildCsvRow(['其他气象', '平均空气密度', windSummary ? fixed(windSummary.meanAirDensity, 4) : '', windSummary ? 'kg/m³' : '']));
     rows.push(buildCsvRow(['数据质量', '数据完整率', fixed(solarSummary.completeness * 100, 2), '%']));
     rows.push(buildCsvRow(['数据质量', '有效逐时记录数', String(solarSummary.periodHours), '条']));
-    rows.push(buildCsvRow(['模型说明', '版本', 'WindPVsource V0.13', '']));
+    rows.push(buildCsvRow(['模型说明', '版本', 'WindPVsource V0.14', '']));
     rows.push(buildCsvRow(['模型说明', '光伏等效小时口径', '年上网电量 ÷ 直流装机容量', '']));
     rows.push(buildCsvRow(['模型说明', '风电等效小时口径', '参考机组年上网电量 ÷ 额定容量', '']));
     void windConfig;

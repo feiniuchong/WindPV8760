@@ -1692,16 +1692,19 @@
   }
 
   async function loadSampleFile(sourceId) {
-    const sampleFile = DataSources.getSampleFileText(sourceId);
-    if (!sampleFile) {
-      showToast('演示文件未加载，请检查 samples/sample-files.js。', 'error');
-      return;
-    }
     applySampleSiteContext();
     await loadImportText(sourceId, sampleFile.fileName, sampleFile.text, {
       isDemoSample: sampleFile.demo,
       sampleDescription: sampleFile.description,
       sourceLabel: sampleFile.sourceLabel
+    });
+  }
+
+  function loadSampleFileWithDemo(sourceId) {
+    PVLazyLoader.loadSampleFiles(function () {
+      loadSampleFile(sourceId);
+    }, function (error) {
+      showToast(error && error.message ? error.message : '演示文件加载失败。', 'error');
     });
   }
 
@@ -1757,23 +1760,29 @@
     );
   }
 
-  async function loadPreviewDemoFallback() {
-    const sampleFile = DataSources.getSampleFileText('solargis');
-    if (!sampleFile) {
-      return false;
-    }
-    const notice = $('previewNotice');
-    if (notice) {
-      notice.hidden = false;
-    }
-    selectDataSource('solargis', { silent: true });
-    applySampleSiteContext();
-    await loadImportText('solargis', sampleFile.fileName, sampleFile.text, {
-      isDemoSample: sampleFile.demo,
-      sampleDescription: sampleFile.description,
-      sourceLabel: sampleFile.sourceLabel
+  function loadPreviewDemoFallback(callback) {
+    PVLazyLoader.loadSampleFiles(function () {
+      const sampleFile = DataSources.getSampleFileText('solargis');
+      if (!sampleFile) {
+        callback(false);
+        return;
+      }
+      const notice = $('previewNotice');
+      if (notice) {
+        notice.hidden = false;
+      }
+      selectDataSource('solargis', { silent: true });
+      applySampleSiteContext();
+      loadImportText('solargis', sampleFile.fileName, sampleFile.text, {
+        isDemoSample: sampleFile.demo,
+        sampleDescription: sampleFile.description,
+        sourceLabel: sampleFile.sourceLabel
+      }).then(function () {
+        callback(true);
+      });
+    }, function () {
+      callback(false);
     });
-    return true;
   }
 
   function runSiteAssessment(options) {
@@ -1872,13 +1881,14 @@
           sourceDefinition &&
           sourceDefinition.mode === 'live' &&
           isNetworkUnavailableError(error) &&
-          (runOptions.initial || !appState.hasCompletedFirstRun) &&
-          Boolean(DataSources.getSampleFileText('solargis'));
+          (runOptions.initial || !appState.hasCompletedFirstRun);
         if (canFallbackToDemo) {
           appState.isLoading = false;
           appState.loadingScope = null;
           updateBusyUi();
-          const fallbackLoaded = await loadPreviewDemoFallback();
+          const fallbackLoaded = await new Promise(function (resolve) {
+            loadPreviewDemoFallback(resolve);
+          });
           if (fallbackLoaded) {
             return;
           }
@@ -2719,8 +2729,11 @@
       buildSolarTableHtml(context) +
       buildSolarMethodologyHtml(context);
 
-    PVCharts.renderAll(result, config.dcCapacityKwp, appState.selectedTypicalMonth);
-    syncConfigSummary();
+    PVLazyLoader.loadEcharts(function () {
+      PVCharts.disposeAll();
+      PVCharts.renderAll(result, config.dcCapacityKwp, appState.selectedTypicalMonth);
+      syncConfigSummary();
+    });
   }
 
   function setTypicalMonth(month) {
@@ -2733,7 +2746,9 @@
     if (subtitle) {
       subtitle.textContent = safeMonth + '月平均日：斜面辐照、水平面辐照与交流出力';
     }
-    PVCharts.updateTypicalMonth(safeMonth);
+    PVLazyLoader.loadEcharts(function () {
+      PVCharts.updateTypicalMonth(safeMonth);
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -3058,8 +3073,11 @@
       buildWindTableHtml(context) +
       buildWindMethodologyHtml(context);
 
-    PVWindCharts.renderAll(result, config, appState.windRoseMode);
-    syncWindConfigSummary();
+    PVLazyLoader.loadEcharts(function () {
+      PVWindCharts.disposeAll();
+      PVWindCharts.renderAll(result, config, appState.windRoseMode);
+      syncWindConfigSummary();
+    });
   }
 
   function setWindRoseMode(mode) {
@@ -3067,7 +3085,9 @@
     $$('.rose-mode-segmented .seg-btn').forEach(function (button) {
       button.classList.toggle('is-active', button.getAttribute('data-rose-mode') === appState.windRoseMode);
     });
-    PVWindCharts.setRoseMode(appState.windRoseMode);
+    PVLazyLoader.loadEcharts(function () {
+      PVWindCharts.setRoseMode(appState.windRoseMode);
+    });
   }
 
   /* --------------------------------------------------------------------------
@@ -3522,7 +3542,7 @@
       fileInput.value = '';
     });
     $('btnLoadSample').addEventListener('click', function () {
-      loadSampleFile(appState.dataSourceId);
+      loadSampleFileWithDemo(appState.dataSourceId);
     });
     $('btnClearImport').addEventListener('click', function () {
       clearImportedData(appState.dataSourceId);

@@ -2,6 +2,8 @@
 
 A browser-based tool for site selection, solar and 100 m wind resource assessment, and CSV export. No installation, account, or API key required.
 
+> **Performance**: the chart library and demo data load on demand (on first chart render / when clicking "Load Sample"), keeping the first screen light and fast.
+
 ## Quick Start
 
 - **Online**: open the published web address (for example GitHub Pages: `https://<username>.github.io/<repo>/`).
