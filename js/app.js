@@ -493,6 +493,8 @@
       generatedAt: new Date()
     };
     appState.exportBundle = bundle;
+    // 导出包生成后立即刷新按钮可用状态，否则评估完成时被禁用的导出按钮不会恢复
+    updateBusyUi();
     return bundle;
   }
 
